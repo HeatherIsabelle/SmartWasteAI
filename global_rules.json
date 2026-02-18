@@ -1,0 +1,21 @@
+{
+  "rules": [
+    { "country": "Germany", "state": "Berlin", "waste": "yogurt_cup", "material": "plastic", "bin": "yellow_bin", "clean": true },
+    { "country": "Japan", "state": "Tokyo", "waste": "newspaper", "material": "paper", "bin": "burnable", "clean": false },
+    { "country": "Norway", "state": "Oslo", "waste": "plastic_bottle", "material": "plastic", "bin": "panteautomat_deposit", "clean": true },
+    { "country": "USA", "state": "California", "waste": "wine_bottle", "material": "glass", "bin": "blue_bin", "clean": true },
+    { "country": "UK", "state": "London", "waste": "cardboard_box", "material": "paper", "bin": "mixed_recycling", "clean": false },
+    { "country": "South_Korea", "state": "Seoul", "waste": "delivery_container", "material": "plastic", "bin": "resource_recovery", "clean": true },
+    { "country": "Switzerland", "state": "Zurich", "waste": "aluminum_can", "material": "metal", "bin": "alu_container", "clean": true },
+    { "country": "Australia", "state": "Sydney", "waste": "pizza_box", "material": "paper", "bin": "red_landfill", "clean": false },
+    { "country": "Singapore", "state": "Singapore", "waste": "battery", "material": "hazardous", "bin": "ewaste_point", "clean": false },
+    { "country": "Canada", "state": "Toronto", "waste": "coffee_cup", "material": "mixed", "bin": "landfill", "clean": false },
+    { "country": "Myanmar", "state": "Yangon", "waste": "plastic_bottle", "material": "plastic", "bin": "yellow_bin", "clean": "Tip: Rinse to help the recycling process!" },
+
+  
+    { "country": "Germany", "state": "Berlin", "waste": "generic_hazardous", "material": "hazardous", "bin": "recycling_center", "clean": false },
+    { "country": "Germany", "state": "Berlin", "waste": "generic_paper", "material": "paper", "bin": "blue_bin", "clean": false },
+    { "country": "Myanmar", "state": "Yangon", "waste": "generic_hazardous", "material": "hazardous", "bin": "special_collection_point", "clean": false },
+    { "country": "USA", "state": "California", "waste": "generic_plastic", "material": "plastic", "bin": "blue_bin", "clean": true }
+  ]
+}

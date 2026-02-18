@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WasteAI | Custom Pro Vision</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #10b981; --dark: #1e293b; --danger: #ef4444; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .card { width: 100%; max-width: 460px; background: white; padding: 35px; border-radius: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.05); }
+        #video-container, #uploadPreview { width: 100%; border-radius: 20px; margin-bottom: 20px; display: none; border: 3px solid var(--primary); }
+        video { width: 100%; border-radius: 18px; object-fit: cover; height: 250px; }
+        label { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #64748b; margin-top: 15px; display: block; }
+        input { width: 100%; padding: 14px; margin: 8px 0; border: 2px solid #f1f5f9; border-radius: 12px; box-sizing: border-box; font-size: 14px; }
+        .chip-container { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+        .chip { padding: 6px 12px; background: #f1f5f9; border-radius: 100px; font-size: 11px; cursor: pointer; font-weight: 700; color: var(--dark); border: 1px solid transparent; }
+        .method-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        button { width: 100%; padding: 16px; background: var(--dark); color: white; border: none; border-radius: 16px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+        .secondary-btn { background: #f1f5f9; color: var(--dark); border: 2px solid #e2e8f0; }
+        #result { margin-top: 25px; padding: 20px; border-radius: 24px; text-align: center; display: none; border: 1px solid #d1fae5; }
+        
+        .suggestions-box { background: white; border: 1px solid #e2e8f0; border-radius: 12px; position: absolute; width: 100%; z-index: 100; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); display: none; max-height: 200px; overflow-y: auto; }
+        .suggestion-item { padding: 12px 16px; cursor: pointer; font-size: 14px; border-bottom: 1px solid #f1f5f9; }
+        .suggestion-item:hover { background: #f8fafc; color: var(--primary); }
+        .map-btn { display: inline-block; background: var(--primary); color: white; padding: 10px 20px; border-radius: 12px; text-decoration: none; font-weight: 800; font-size: 12px; margin-top: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div style="text-align: center; margin-bottom: 20px;">
+        <h1 style="color: var(--primary); margin: 0; font-size: 28px; font-weight: 800;">🌿 WasteAI Vision</h1>
+        <p style="color: #64748b; font-size: 13px;">Pro Custom Intelligence</p>
+    </div>
+
+    <label>Location</label>
+    <input type="text" id="locInput" placeholder="Detecting location...">
+
+    <label>Recent Items</label>
+    <div id="history" class="chip-container"></div>
+
+    <label>AI Identification</label>
+    <div class="method-grid">
+        <button class="secondary-btn" onclick="document.getElementById('fileInput').click()">📁 Upload</button>
+        <button class="secondary-btn" id="cameraBtn" onclick="toggleCamera()">📷 Camera</button>
+    </div>
+    <input type="file" id="fileInput" style="display:none" accept="image/*" onchange="handleUpload(event)">
+
+    <img id="uploadPreview">
+    <div id="video-container"><video id="webcam" autoplay playsinline muted></video></div>
+    <button id="captureBtn" onclick="captureImage()" style="display:none; background: var(--primary);">🔍 Scan Object</button>
+
+    <label>Object to Analyze</label>
+    <div style="position: relative;">
+        <input type="text" id="itemInput" placeholder="Type or scan item..." oninput="getSuggestions(this.value)">
+        <div id="suggestions" class="suggestions-box"></div>
+    </div>
+    <p id="confLabel" style="font-size: 10px; color: #64748b; margin: 5px 0 15px 0;"></p>
+
+    <button onclick="analyze()" style="height: 60px; font-size: 18px; background: var(--primary);">Get Disposal Route</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    const MODEL_LINKS = [
+        "https://teachablemachine.withgoogle.com/models/D55tw7Zhj/",
+        "https://teachablemachine.withgoogle.com/models/6q3uozF2L/",
+        "https://teachablemachine.withgoogle.com/models/AeUnVM1XG/",
+        "https://teachablemachine.withgoogle.com/models/2ENRLiiYH/",
+        "https://teachablemachine.withgoogle.com/models/WKB2rNjtp/"
+    ];
+
+    let loadedModels = [];
+    let cameraStream = null;
+    let history = JSON.parse(localStorage.getItem('wHistory') || '[]');
+
+    async function detectLocation() {
+        try {
+            const res = await fetch('https://ipapi.co/json/');
+            const data = await res.json();
+            document.getElementById('locInput').value = data.city || "Yangon";
+        } catch(e) { document.getElementById('locInput').value = "Yangon"; }
+    }
+
+    function updateHistoryUI() {
+        document.getElementById('history').innerHTML = history.map(h => `<span class="chip" onclick="quickFill('${h}')">${h}</span>`).join('');
+    }
+
+    function quickFill(val) {
+        document.getElementById('itemInput').value = val;
+        document.getElementById('suggestions').style.display = 'none';
+    }
+
+    async function getSuggestions(query) {
+        const box = document.getElementById('suggestions');
+        if (query.length < 2) { box.style.display = 'none'; return; }
+        try {
+            const response = await fetch(`http://127.0.0.1:8000/search-suggestions?q=${query}`);
+            const matches = await response.json();
+            if (matches.length > 0) {
+                box.innerHTML = matches.map(item => 
+                    `<div class="suggestion-item" onclick="quickFill('${item}')">${item.replace(/_/g, ' ')}</div>`
+                ).join('');
+                box.style.display = 'block';
+            } else { box.style.display = 'none'; }
+        } catch (e) { console.error("Search error:", e); }
+    }
+
+    async function initModel() {
+        document.getElementById('confLabel').innerText = "⏳ Loading AI Brains...";
+        for (let link of MODEL_LINKS) {
+            try {
+                const m = await tmImage.load(link + "model.json", link + "metadata.json");
+                loadedModels.push(m);
+            } catch (e) { console.error("Failed load:", link); }
+        }
+        document.getElementById('confLabel').innerText = "✅ AI Ready";
+    }
+
+    async function predict(imageElement) {
+        let bestResult = { className: "", probability: 0 };
+        for (let model of loadedModels) {
+            const prediction = await model.predict(imageElement);
+            prediction.sort((a, b) => b.probability - a.probability);
+            if (prediction[0].probability > bestResult.probability) {
+                bestResult = prediction[0];
+            }
+        }
+        if (bestResult.probability > 0.45 && bestResult.className !== "Background") {
+            document.getElementById('itemInput').value = bestResult.className.toLowerCase().replace(/\s+/g, '_');
+            document.getElementById('confLabel').innerText = `✅ Confidence: ${Math.round(bestResult.probability * 100)}%`;
+        }
+    }
+
+    async function toggleCamera() {
+        const container = document.getElementById('video-container');
+        const capBtn = document.getElementById('captureBtn');
+        const camBtn = document.getElementById('cameraBtn');
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(t => t.stop());
+            cameraStream = null;
+            container.style.display = 'none'; capBtn.style.display = 'none';
+            camBtn.innerText = "📷 Camera";
+        } else {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById('webcam').srcObject = cameraStream;
+            container.style.display = 'block'; capBtn.style.display = 'block';
+            camBtn.innerText = "🛑 Stop";
+        }
+    }
+
+    async function handleUpload(event) {
+        const img = document.getElementById('uploadPreview');
+        img.src = URL.createObjectURL(event.target.files[0]);
+        img.style.display = 'block';
+        img.onload = () => predict(img);
+    }
+
+    function captureImage() { predict(document.getElementById('webcam')); }
+
+    async function analyze() {
+        const city = document.getElementById('locInput').value.trim() || "Yangon";
+        const item = document.getElementById('itemInput').value.trim();
+        const resDiv = document.getElementById('result');
+        if(!item) return;
+
+        if(!history.includes(item)) {
+            history.unshift(item);
+            history = history.slice(0, 5);
+            localStorage.setItem('wHistory', JSON.stringify(history));
+            updateHistoryUI();
+        }
+
+        try {
+            const response = await fetch(`http://127.0.0.1:8000/analyze?city=${encodeURIComponent(city)}&item=${encodeURIComponent(item)}`);
+            const data = await response.json();
+            resDiv.style.display = 'block';
+            resDiv.style.background = (data.action.includes("GENERAL")) ? '#fff7ed' : '#f0fdf4';
+            const mapUrl = `https://www.google.com/maps/search/${encodeURIComponent(data.action + ' ' + city)}`;
+
+            resDiv.innerHTML = `
+                <div style="font-size: 10px; font-weight: 800; color: #64748b;">📍 SOURCE: ${data.location}</div>
+                <h3 style="color: #065f46; margin: 5px 0; font-weight: 800;">${data.action}</h3>
+                <p style="font-size: 13px; color: #047857; margin-bottom: 12px;">${data.note}</p>
+                <a href="${mapUrl}" target="_blank" class="map-btn">🗺️ Find on Map</a>
+            `;
+        } catch (error) {
+            resDiv.style.display = 'block';
+            resDiv.innerHTML = "⚠️ Backend Server not responding!";
+        }
+    }
+
+    (async () => { await initModel(); detectLocation(); updateHistoryUI(); })();
+</script>
+</body>
+</html>
